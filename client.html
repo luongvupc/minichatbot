@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Mini DM Chat</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; }
+  input,button { padding: 8px; }
+  .row { display:flex; gap:8px; margin:8px 0; }
+  pre { background:#111; color:#0f0; padding:12px; border-radius:8px; min-height:200px; }
+</style>
+
+<h2>Mini DM Chat</h2>
+
+<div class="row">
+  <input id="jwt" placeholder="Bearer <JWT with sub=u1 or u2>" style="flex:1">
+  <button id="connectBtn">Connect</button>
+</div>
+
+<div class="row">
+  <input id="peer" placeholder="Peer ID (e.g., u2)" style="flex:1">
+  <button id="subBtn" disabled>Subscribe DM</button>
+</div>
+
+<div class="row">
+  <input id="text" placeholder="Type a message..." style="flex:1">
+  <button id="sendBtn" disabled>Send</button>
+</div>
+
+<pre id="log"></pre>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+let socket;
+const $ = id => document.getElementById(id);
+const log = (...a) => { $('log').textContent += a.map(x => typeof x==='string'?x:JSON.stringify(x)).join(' ')+'\n' };
+
+$('connectBtn').onclick = () => {
+  const token = $('jwt').value.trim();
+  if (!token) return alert('Paste Bearer JWT');
+  socket = io('http://localhost:3000/rt', { auth: { token } });
+
+  socket.on('connect', () => log('connected', { id: socket.id }));
+  socket.on('connected', (d) => { log('server connected', d); $('subBtn').disabled = false; });
+  socket.on('dm_message', (m) => log('DM', m));
+  socket.on('error', e => log('server error', e));
+  socket.on('connect_error', e => log('connect_error', e.message));
+
+  $('sendBtn').disabled = false;
+};
+
+$('subBtn').onclick = () => {
+  const peerId = $('peer').value.trim();
+  if (!peerId) return alert('Enter peer ID (e.g., u2)');
+  socket.emit('subscribe_dm', { peerId }, ack => log('subscribe_dm ack', ack));
+};
+
+$('sendBtn').onclick = () => {
+  const to = $('peer').value.trim();
+  const text = $('text').value.trim();
+  if (!to || !text) return;
+  socket.emit('send_dm', { to, text }, ack => log('send_dm ack', ack));
+  $('text').value = '';
+};
+</script>
